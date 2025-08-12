@@ -193,7 +193,7 @@ export class CitationModule {
     }
     
     // Format citation
-    return this.formatter.formatCitation(citation, style, format);
+    return this.formatter.formatCitation(citation);
   }
   
   /**
@@ -209,7 +209,7 @@ export class CitationModule {
       .filter((citation): citation is Citation => citation !== undefined);
     
     // Generate bibliography
-    return this.formatter.generateBibliography(citations, style);
+    return this.formatter.formatBibliography(citations).join('\n');
   }
   
   /**

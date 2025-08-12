@@ -13,10 +13,10 @@ export interface WebSearchModuleOptions {
  */
 export interface WebSearchResult {
   title: string;
-  link: string;
+  url: string;
   snippet: string;
-  source: string;
-  relevance: number;
+  domain: string;
+  publicationDate: string;
 }
 
 /**

@@ -1,915 +1,330 @@
-import {
-  Citation,
-  CitationStyle,
-  CitationFormat,
-  Person
-} from '../types';
+import { Citation, Person } from '../types';
+import * as CSL from 'citeproc';
 
-/**
- * Citation Formatter
- * 
- * This class is responsible for formatting citations in various styles and formats.
- */
+// Define a simple CSL style for demonstration (e.g., APA)
+// In a real application, these would be loaded from CSL files.
+const cslStyles: { [key: string]: string } = {
+  apa: `<?xml version="1.0" encoding="utf-8"?>
+<style xmlns="http://purl.org/net/xbiblio/csl" class="note" version="1.0" demote-non-dropping-particle="never" default-locale="en-US">
+  <info>
+    <title>American Psychological Association 7th edition</title>
+    <title-short>APA</title-short>
+    <id>http://www.zotero.org/styles/apa</id>
+    <link href="http://www.zotero.org/styles/apa" rel="self"/>
+    <link href="http://www.apastyle.org/manual/index.html" rel="documentation"/>
+    <category citation-format="author-date"/>
+    <category field="psychology"/>
+    <summary>The APA style is a widely used author-date style for citing sources in academic writing, particularly in the social sciences.</summary>
+    <updated>2023-08-01T00:00:00+00:00</updated>
+    <rights license="http://creativecommons.org/licenses/by-sa/3.0/">This work is licensed under a Creative Commons Attribution-ShareAlike 3.0 License</rights>
+  </info>
+  <locale xml:lang="en-US">
+    <terms>
+      <term name="et-al">et al.</term>
+      <term name="no date" form="short">n.d.</term>
+    </terms>
+  </locale>
+  <macro name="author">
+    <names variable="author">
+      <name name-as-sort-order="first" initialize-with=". " and="symbol" delimiter-precedes-last="always"/>
+      <label form="short" prefix=", " text-case="lowercase"/>
+      <substitute>
+        <names variable="editor"/>
+        <names variable="translator"/>
+        <text macro="title"/>
+      </substitute>
+    </names>
+  </macro>
+  <macro name="editor">
+    <names variable="editor">
+      <name name-as-sort-order="first" initialize-with=". " and="symbol" delimiter-precedes-last="always"/>
+      <label form="short" prefix=", " text-case="lowercase"/>
+    </names>
+  </macro>
+  <macro name="title">
+    <choose>
+      <if type="book">
+        <text variable="title" font-style="italic"/>
+      </if>
+      <else-if type="webpage">
+        <text variable="title"/>
+      </else-if>
+      <else>
+        <text variable="title"/>
+      </else>
+    </choose>
+  </macro>
+  <macro name="publisher">
+    <group delimiter=": ">
+      <text variable="publisher-place"/>
+      <text variable="publisher"/>
+    </group>
+  </macro>
+  <macro name="year-date">
+    <choose>
+      <if variable="issued">
+        <date variable="issued">
+          <date-part name="year"/>
+        </date>
+      </if>
+      <else>
+        <text term="no date" form="short"/>
+      </else>
+    </choose>
+  </macro>
+  <macro name="locators">
+    <group delimiter=", ">
+      <text variable="volume" prefix="Vol. "/>
+      <text variable="issue" prefix="No. "/>
+      <text variable="page" prefix="pp. "/>
+    </group>
+  </macro>
+  <citation et-al-min="6" et-al-use-first="1" disambiguate-add-year-suffix="true" disambiguate-add-names="true" disambiguate-add-givenname="true" collapse="year" givenname-disambiguation-rule="primary-name">
+    <layout prefix="(" suffix=")" delimiter="; ">
+      <group delimiter=", ">
+        <text macro="author" form="short"/>
+        <text macro="year-date"/>
+      </group>
+    </layout>
+  </citation>
+  <bibliography hanging-indent="true" et-al-min="21" et-al-use-first="19" entry-spacing="0" line-spacing="2">
+    <sort>
+      <key macro="author"/>
+      <key variable="issued"/>
+    </sort>
+    <layout>
+      <group delimiter=". ">
+        <text macro="author"/>
+        <text macro="year-date" prefix="(" suffix=")"/>
+        <text macro="title"/>
+        <text macro="editor"/>
+        <text macro="publisher"/>
+        <text macro="locators"/>
+      </group>
+      <text variable="URL" prefix=". "/>
+    </layout>
+  </bibliography>
+</style>`,
+  // Add more styles (MLA, Chicago) here if needed, or load from external files
+};
+
+// A simple locale for demonstration
+const enUSLocale = `<?xml version="1.0" encoding="utf-8"?>
+<locale xmlns="http://purl.org/net/xbiblio/csl" version="1.0" xml:lang="en-US">
+  <style-options punctuation-in-quote="true"/>
+  <date form="text">
+    <date-part name="month" suffix=" "/>
+    <date-part name="day" suffix=", "/>
+    <date-part name="year"/>
+  </date>
+  <date form="numeric">
+    <date-part name="month" suffix="/"/>
+    <date-part name="day" suffix="/"/>
+    <date-part name="year"/>
+  </date>
+  <date form="numeric-short">
+    <date-part name="month" form="numeric-leading-zeros" suffix="/"/>
+    <date-part name="day" form="numeric-leading-zeros" suffix="/"/>
+    <date-part name="year" form="short"/>
+  </date>
+  <date form="iso">
+    <date-part name="year"/>
+    <date-part name="month" prefix="-"/>
+    <date-part name="day" prefix="-"/>
+  </date>
+  <terms>
+    <term name="accessed">accessed</term>
+    <term name="and">and</term>
+    <term name="and others">and others</term>
+    <term name="anonymous">anonymous</term>
+    <term name="anonymous" form="short">anon.</term>
+    <term name="at">at</term>
+    <term name="available at">available at</term>
+    <term name="by">by</term>
+    <term name="circa">circa</term>
+    <term name="circa" form="short">c.</term>
+    <term name="cited">cited</term>
+    <term name="citing">citing</term>
+    <term name="collection">collection</term>
+    <term name="edition">edition</term>
+    <term name="edition" form="short">ed.</term>
+    <term name="editor">editor</term>
+    <term name="editor" form="short">ed.</term>
+    <term name="editors">editors</term>
+    <term name="editors" form="short">eds.</term>
+    <term name="et-al">et al.</term>
+    <term name="forthcoming">forthcoming</term>
+    <term name="ibid">ibid.</term>
+    <term name="in">in</term>
+    <term name="in press">in press</term>
+    <term name="internet">internet</term>
+    <term name="interview">interview</term>
+    <term name="issue">issue</term>
+    <term name="issue" form="short">no.</term>
+    <term name="loc. cit.">loc. cit.</term>
+    <term name="no date">no date</term>
+    <term name="no date" form="short">n.d.</term>
+    <term name="no place">no place</term>
+    <term name="no place" form="short">n.p.</term>
+    <term name="no publisher">no publisher</term>
+    <term name="no publisher" form="short">n.p.</term>
+    <term name="on">on</term>
+    <term name="op. cit.">op. cit.</term>
+    <term name="original research">original research</term>
+    <term name="page">page</term>
+    <term name="page" form="short">p.</term>
+    <term name="pages">pages</term>
+    <term name="pages" form="short">pp.</term>
+    <term name="personal communication">personal communication</term>
+    <term name="press">press</term>
+    <term name="references">references</term>
+    <term name="retrieved">retrieved</term>
+    <term name="reviewed by">reviewed by</term>
+    <term name="section">section</term>
+    <term name="section" form="short">sec.</term>
+    <term name="sub verbo">sub verbo</term>
+    <term name="sub verbo" form="short">s.v.</term>
+    <term name="translator">translator</term>
+    <term name="translator" form="short">trans.</term>
+    <term name="translators">translators</term>
+    <term name="translators" form="short">trans.</term>
+    <term name="volume">volume</term>
+    <term name="volume" form="short">vol.</term>
+    <term name="volumes">volumes</term>
+    <term name="volumes" form="short">vols.</term>
+    <term name="website">website</term>
+  </terms>
+</locale>`;
+
 export class CitationFormatter {
-  /**
-   * Format a citation
-   * 
-   * @param citation Citation to format
-   * @param style Citation style
-   * @param format Citation format
-   */
-  public formatCitation(
-    citation: Citation,
-    style: CitationStyle,
-    format: CitationFormat
-  ): string {
-    switch (style) {
-      case CitationStyle.APA:
-        return this.formatAPA(citation, format);
-      case CitationStyle.MLA:
-        return this.formatMLA(citation, format);
-      case CitationStyle.CHICAGO:
-        return this.formatChicago(citation, format);
-      case CitationStyle.HARVARD:
-        return this.formatHarvard(citation, format);
-      case CitationStyle.IEEE:
-        return this.formatIEEE(citation, format);
-      case CitationStyle.VANCOUVER:
-        return this.formatVancouver(citation, format);
-      default:
-        throw new Error(`Unsupported citation style: ${style}`);
-    }
+  private sys: CSL.ISys;
+  private engine: CSL.Engine | null = null;
+  private style: string;
+
+  constructor(style: string = 'apa') {
+    this.style = style;
+    this.sys = {
+      retrieveLocale: (lang: string) => {
+        if (lang === 'en-US') {
+          return enUSLocale;
+        }
+        return ''; // Handle other locales if needed
+      },
+      retrieveItem: (id: string) => {
+        // This method is used by citeproc to retrieve citation data by ID.
+        // For now, we'll return a dummy item. In a real scenario, this would
+        // fetch from the CitationManager.
+        const citation = this.citationsMap.get(id);
+        if (citation) {
+          return this.convertCitationToCslJson(citation);
+        }
+        return null;
+      },
+    };
+    this.loadEngine(this.style);
   }
-  
-  /**
-   * Generate a bibliography
-   * 
-   * @param citations Citations to include in the bibliography
-   * @param style Citation style
-   */
-  public generateBibliography(citations: Citation[], style: CitationStyle): string {
-    // Sort citations by first author's last name and year
-    const sortedCitations = [...citations].sort((a, b) => {
-      // Sort by first author's last name
-      const aLastName = a.authors[0]?.lastName.toLowerCase() || '';
-      const bLastName = b.authors[0]?.lastName.toLowerCase() || '';
-      
-      if (aLastName !== bLastName) {
-        return aLastName.localeCompare(bLastName);
-      }
-      
-      // If last names are the same, sort by year
-      return a.year - b.year;
-    });
-    
-    // Format each citation
-    const formattedCitations = sortedCitations.map(citation => 
-      this.formatCitation(citation, style, CitationFormat.FULL)
-    );
-    
-    // Join citations with line breaks
-    return formattedCitations.join('\n\n');
-  }
-  
-  /**
-   * Format a citation in APA style
-   * 
-   * @param citation Citation to format
-   * @param format Citation format
-   */
-  private formatAPA(citation: Citation, format: CitationFormat): string {
-    switch (format) {
-      case CitationFormat.IN_TEXT:
-        return this.formatAPAInText(citation);
-      case CitationFormat.PARENTHETICAL:
-        return this.formatAPAParenthetical(citation);
-      case CitationFormat.FOOTNOTE:
-        return this.formatAPAFootnote(citation);
-      case CitationFormat.FULL:
-        return this.formatAPAFull(citation);
-      default:
-        throw new Error(`Unsupported citation format: ${format}`);
-    }
-  }
-  
-  /**
-   * Format a citation in MLA style
-   * 
-   * @param citation Citation to format
-   * @param format Citation format
-   */
-  private formatMLA(citation: Citation, format: CitationFormat): string {
-    switch (format) {
-      case CitationFormat.IN_TEXT:
-        return this.formatMLAInText(citation);
-      case CitationFormat.PARENTHETICAL:
-        return this.formatMLAParenthetical(citation);
-      case CitationFormat.FOOTNOTE:
-        return this.formatMLAFootnote(citation);
-      case CitationFormat.FULL:
-        return this.formatMLAFull(citation);
-      default:
-        throw new Error(`Unsupported citation format: ${format}`);
-    }
-  }
-  
-  /**
-   * Format a citation in Chicago style
-   * 
-   * @param citation Citation to format
-   * @param format Citation format
-   */
-  private formatChicago(citation: Citation, format: CitationFormat): string {
-    switch (format) {
-      case CitationFormat.IN_TEXT:
-        return this.formatChicagoInText(citation);
-      case CitationFormat.PARENTHETICAL:
-        return this.formatChicagoParenthetical(citation);
-      case CitationFormat.FOOTNOTE:
-        return this.formatChicagoFootnote(citation);
-      case CitationFormat.FULL:
-        return this.formatChicagoFull(citation);
-      default:
-        throw new Error(`Unsupported citation format: ${format}`);
-    }
-  }
-  
-  /**
-   * Format a citation in Harvard style
-   * 
-   * @param citation Citation to format
-   * @param format Citation format
-   */
-  private formatHarvard(citation: Citation, format: CitationFormat): string {
-    switch (format) {
-      case CitationFormat.IN_TEXT:
-        return this.formatHarvardInText(citation);
-      case CitationFormat.PARENTHETICAL:
-        return this.formatHarvardParenthetical(citation);
-      case CitationFormat.FOOTNOTE:
-        return this.formatHarvardFootnote(citation);
-      case CitationFormat.FULL:
-        return this.formatHarvardFull(citation);
-      default:
-        throw new Error(`Unsupported citation format: ${format}`);
-    }
-  }
-  
-  /**
-   * Format a citation in IEEE style
-   * 
-   * @param citation Citation to format
-   * @param format Citation format
-   */
-  private formatIEEE(citation: Citation, format: CitationFormat): string {
-    switch (format) {
-      case CitationFormat.IN_TEXT:
-        return this.formatIEEEInText(citation);
-      case CitationFormat.PARENTHETICAL:
-        return this.formatIEEEParenthetical(citation);
-      case CitationFormat.FOOTNOTE:
-        return this.formatIEEEFootnote(citation);
-      case CitationFormat.FULL:
-        return this.formatIEEEFull(citation);
-      default:
-        throw new Error(`Unsupported citation format: ${format}`);
-    }
-  }
-  
-  /**
-   * Format a citation in Vancouver style
-   * 
-   * @param citation Citation to format
-   * @param format Citation format
-   */
-  private formatVancouver(citation: Citation, format: CitationFormat): string {
-    switch (format) {
-      case CitationFormat.IN_TEXT:
-        return this.formatVancouverInText(citation);
-      case CitationFormat.PARENTHETICAL:
-        return this.formatVancouverParenthetical(citation);
-      case CitationFormat.FOOTNOTE:
-        return this.formatVancouverFootnote(citation);
-      case CitationFormat.FULL:
-        return this.formatVancouverFull(citation);
-      default:
-        throw new Error(`Unsupported citation format: ${format}`);
-    }
-  }
-  
-  // APA Style Formatters
-  
-  private formatAPAInText(citation: Citation): string {
-    if (citation.authors.length === 1) {
-      return `${citation.authors[0].lastName} (${citation.year})`;
-    } else if (citation.authors.length === 2) {
-      return `${citation.authors[0].lastName} and ${citation.authors[1].lastName} (${citation.year})`;
+
+  private citationsMap: Map<string, Citation> = new Map();
+
+  private loadEngine(styleName: string): void {
+    const styleXml = cslStyles[styleName];
+    if (!styleXml) {
+      console.warn(`CSL style "${styleName}" not found. Using APA as fallback.`);
+      this.style = 'apa';
+      this.engine = new CSL.Engine(this.sys, cslStyles['apa']);
     } else {
-      return `${citation.authors[0].lastName} et al. (${citation.year})`;
+      this.engine = new CSL.Engine(this.sys, styleXml);
     }
+    // The updateLocale method either doesn't exist or requires parameters
+    // Instead, we'll rely on the locale being set during engine initialization
+    // through the retrieveLocale method in the sys object
   }
-  
-  private formatAPAParenthetical(citation: Citation): string {
-    if (citation.authors.length === 1) {
-      return `(${citation.authors[0].lastName}, ${citation.year})`;
-    } else if (citation.authors.length === 2) {
-      return `(${citation.authors[0].lastName} & ${citation.authors[1].lastName}, ${citation.year})`;
-    } else {
-      return `(${citation.authors[0].lastName} et al., ${citation.year})`;
+
+  setStyle(style: string): void {
+    this.style = style;
+    this.loadEngine(style);
+  }
+
+  // Converts our internal Citation format to CSL-JSON format
+  private convertCitationToCslJson(citation: Citation): CSL.Item {
+    const cslItem: CSL.Item = {
+      id: citation.id,
+      type: this.mapCitationTypeToCslType(citation.type),
+      title: citation.title,
+      issued: { 'date-parts': [[citation.year]] },
+      URL: citation.url,
+      publisher: citation.publisher,
+    };
+
+    if (citation.authors && citation.authors.length > 0) {
+      cslItem.author = citation.authors.map((person: Person) => {
+        return {
+          given: person.firstName,
+          family: person.lastName,
+        };
+      });
     }
+
+    // Add more mappings as needed based on your Citation interface and CSL-JSON spec
+    return cslItem;
   }
-  
-  private formatAPAFootnote(citation: Citation): string {
-    return this.formatAPAFull(citation);
-  }
-  
-  private formatAPAFull(citation: Citation): string {
-    let result = '';
-    
-    // Authors
-    result += this.formatAuthorsAPA(citation.authors);
-    
-    // Year
-    result += ` (${citation.year}).`;
-    
-    // Title
-    result += ` ${citation.title}.`;
-    
-    // Source information based on citation type
-    switch (citation.type) {
+
+  private mapCitationTypeToCslType(type: Citation['type']): CSL.Item['type'] {
+    switch (type) {
       case 'article':
-        if (citation.journal) {
-          result += ` ${this.italicize(citation.journal)}`;
-          
-          if (citation.volume) {
-            result += `, ${citation.volume}`;
-            
-            if (citation.issue) {
-              result += `(${citation.issue})`;
-            }
-          }
-          
-          if (citation.pages) {
-            result += `, ${citation.pages}`;
-          }
-          
-          result += '.';
-        }
-        break;
-        
+        return 'article-journal';
       case 'book':
-        if (citation.publisher) {
-          result += ` ${this.italicize(citation.publisher)}.`;
-        }
-        break;
-        
-      case 'chapter':
-        if (citation.bookTitle) {
-          result += ` In `;
-          
-          if (citation.editors && citation.editors.length > 0) {
-            result += `${this.formatEditorsAPA(citation.editors)}, `;
-          }
-          
-          result += `${this.italicize(citation.bookTitle)}`;
-          
-          if (citation.pages) {
-            result += ` (pp. ${citation.pages})`;
-          }
-          
-          result += '.';
-          
-          if (citation.publisher) {
-            result += ` ${citation.publisher}.`;
-          }
-        }
-        break;
-        
-      case 'conference':
-        if (citation.conferenceName) {
-          result += ` In ${this.italicize(citation.conferenceName)}`;
-          
-          if (citation.pages) {
-            result += ` (pp. ${citation.pages})`;
-          }
-          
-          result += '.';
-          
-          if (citation.conferenceLocation) {
-            result += ` ${citation.conferenceLocation}.`;
-          }
-        }
-        break;
-        
+        return 'book';
       case 'website':
-        if (citation.website) {
-          result += ` ${this.italicize(citation.website)}.`;
-        }
-        
-        if (citation.url) {
-          result += ` ${citation.url}`;
-        }
-        
-        if (citation.accessDate) {
-          result += ` Retrieved ${this.formatDate(citation.accessDate)}`;
-        }
-        break;
-        
-      case 'thesis':
-        if (citation.thesisType) {
-          result += ` [${citation.thesisType}].`;
-        }
-        
-        if (citation.university) {
-          result += ` ${citation.university}.`;
-        }
-        break;
-    }
-    
-    // DOI
-    if (citation.doi) {
-      result += ` https://doi.org/${citation.doi}`;
-    }
-    
-    return result;
-  }
-  
-  // MLA Style Formatters
-  
-  private formatMLAInText(citation: Citation): string {
-    return citation.authors[0].lastName;
-  }
-  
-  private formatMLAParenthetical(citation: Citation): string {
-    return `(${citation.authors[0].lastName} ${citation.pages ? citation.pages : ''})`;
-  }
-  
-  private formatMLAFootnote(citation: Citation): string {
-    return this.formatMLAFull(citation);
-  }
-  
-  private formatMLAFull(citation: Citation): string {
-    let result = '';
-    
-    // Authors
-    result += this.formatAuthorsMLA(citation.authors);
-    
-    // Title
-    result += ` "${citation.title}."`;
-    
-    // Source information based on citation type
-    switch (citation.type) {
-      case 'article':
-        if (citation.journal) {
-          result += ` ${this.italicize(citation.journal)}`;
-          
-          if (citation.volume) {
-            result += `, vol. ${citation.volume}`;
-          }
-          
-          if (citation.issue) {
-            result += `, no. ${citation.issue}`;
-          }
-          
-          result += `, ${citation.year}`;
-          
-          if (citation.pages) {
-            result += `, pp. ${citation.pages}`;
-          }
-          
-          result += '.';
-        }
-        break;
-        
-      case 'book':
-        result += ` ${this.italicize(citation.title)}.`;
-        
-        if (citation.publisher) {
-          result += ` ${citation.publisher}, ${citation.year}.`;
-        }
-        break;
-        
-      case 'chapter':
-        if (citation.bookTitle) {
-          result += ` ${this.italicize(citation.bookTitle)}`;
-          
-          if (citation.editors && citation.editors.length > 0) {
-            result += `, edited by ${this.formatEditorsMLA(citation.editors)}`;
-          }
-          
-          if (citation.publisher) {
-            result += `, ${citation.publisher}`;
-          }
-          
-          result += `, ${citation.year}`;
-          
-          if (citation.pages) {
-            result += `, pp. ${citation.pages}`;
-          }
-          
-          result += '.';
-        }
-        break;
-        
-      case 'website':
-        if (citation.website) {
-          result += ` ${this.italicize(citation.website)}`;
-        }
-        
-        result += `, ${citation.year}`;
-        
-        if (citation.url) {
-          result += `, ${citation.url}`;
-        }
-        
-        if (citation.accessDate) {
-          result += `. Accessed ${this.formatDate(citation.accessDate, 'mla')}`;
-        }
-        
-        result += '.';
-        break;
-    }
-    
-    return result;
-  }
-  
-  // Chicago Style Formatters
-  
-  private formatChicagoInText(citation: Citation): string {
-    return citation.authors[0].lastName;
-  }
-  
-  private formatChicagoParenthetical(citation: Citation): string {
-    return `(${citation.authors[0].lastName} ${citation.year})`;
-  }
-  
-  private formatChicagoFootnote(citation: Citation): string {
-    let result = '';
-    
-    // Authors
-    result += this.formatAuthorsChicago(citation.authors, true);
-    
-    // Title
-    result += `, "${citation.title}"`;
-    
-    // Source information based on citation type
-    switch (citation.type) {
-      case 'article':
-        if (citation.journal) {
-          result += `, ${this.italicize(citation.journal)}`;
-          
-          if (citation.volume) {
-            result += ` ${citation.volume}`;
-            
-            if (citation.issue) {
-              result += `, no. ${citation.issue}`;
-            }
-          }
-          
-          result += ` (${citation.year})`;
-          
-          if (citation.pages) {
-            result += `: ${citation.pages}`;
-          }
-        }
-        break;
-        
-      case 'book':
-        result += ` (${citation.publisher}, ${citation.year})`;
-        break;
-    }
-    
-    result += '.';
-    
-    return result;
-  }
-  
-  private formatChicagoFull(citation: Citation): string {
-    let result = '';
-    
-    // Authors
-    result += this.formatAuthorsChicago(citation.authors, false);
-    
-    // Title
-    if (citation.type === 'book') {
-      result += `. ${this.italicize(citation.title)}`;
-    } else {
-      result += `. "${citation.title}"`;
-    }
-    
-    // Source information based on citation type
-    switch (citation.type) {
-      case 'article':
-        if (citation.journal) {
-          result += `. ${this.italicize(citation.journal)}`;
-          
-          if (citation.volume) {
-            result += ` ${citation.volume}`;
-            
-            if (citation.issue) {
-              result += `, no. ${citation.issue}`;
-            }
-          }
-          
-          result += ` (${citation.year})`;
-          
-          if (citation.pages) {
-            result += `: ${citation.pages}`;
-          }
-        }
-        break;
-        
-      case 'book':
-        result += `. ${citation.publisher}, ${citation.year}`;
-        break;
-    }
-    
-    result += '.';
-    
-    return result;
-  }
-  
-  // Harvard Style Formatters
-  
-  private formatHarvardInText(citation: Citation): string {
-    if (citation.authors.length === 1) {
-      return `${citation.authors[0].lastName} (${citation.year})`;
-    } else if (citation.authors.length === 2) {
-      return `${citation.authors[0].lastName} and ${citation.authors[1].lastName} (${citation.year})`;
-    } else {
-      return `${citation.authors[0].lastName} et al. (${citation.year})`;
+        return 'webpage';
+      default:
+        return 'article'; // Default CSL type
     }
   }
-  
-  private formatHarvardParenthetical(citation: Citation): string {
-    if (citation.authors.length === 1) {
-      return `(${citation.authors[0].lastName}, ${citation.year})`;
-    } else if (citation.authors.length === 2) {
-      return `(${citation.authors[0].lastName} and ${citation.authors[1].lastName}, ${citation.year})`;
-    } else {
-      return `(${citation.authors[0].lastName} et al., ${citation.year})`;
+
+  formatCitation(citation: Citation): string {
+    if (!this.engine) {
+      return 'Error: Citation engine not loaded.';
     }
+
+    // Update the internal map for retrieveItem to find the citation
+    this.citationsMap.set(citation.id, citation);
+
+    // Register the item with the engine
+    this.engine.updateItems([citation.id]);
+
+    // Generate bibliography for the single item
+    const bibliography = this.engine.makeBibliography();
+    // The makeBibliography method returns an array: [metadata, bibliography_html_string]
+    // We are interested in the HTML string.
+    const result = bibliography[1];
+    if (result && result.length > 0) {
+      // The result is an array of HTML strings, one for each formatted item.
+      // Since we are formatting a single item, we take the first one.
+      return result[0];
+    }
+    return 'Could not format citation.';
   }
-  
-  private formatHarvardFootnote(citation: Citation): string {
-    return this.formatHarvardFull(citation);
-  }
-  
-  private formatHarvardFull(citation: Citation): string {
-    let result = '';
-    
-    // Authors
-    result += this.formatAuthorsHarvard(citation.authors);
-    
-    // Year
-    result += ` (${citation.year})`;
-    
-    // Title
-    result += ` '${citation.title}'`;
-    
-    // Source information based on citation type
-    switch (citation.type) {
-      case 'article':
-        if (citation.journal) {
-          result += `, ${this.italicize(citation.journal)}`;
-          
-          if (citation.volume) {
-            result += `, vol. ${citation.volume}`;
-            
-            if (citation.issue) {
-              result += `, no. ${citation.issue}`;
-            }
-          }
-          
-          if (citation.pages) {
-            result += `, pp. ${citation.pages}`;
-          }
-        }
-        break;
-        
-      case 'book':
-        if (citation.publisher) {
-          result += `, ${citation.publisher}`;
-        }
-        break;
+
+  formatBibliography(citations: Citation[]): string[] {
+    if (!this.engine) {
+      return ['Error: Citation engine not loaded.'];
     }
-    
-    result += '.';
-    
-    return result;
-  }
-  
-  // IEEE Style Formatters
-  
-  private formatIEEEInText(citation: Citation): string {
-    return `[${citation.id}]`;
-  }
-  
-  private formatIEEEParenthetical(citation: Citation): string {
-    return `[${citation.id}]`;
-  }
-  
-  private formatIEEEFootnote(citation: Citation): string {
-    return this.formatIEEEFull(citation);
-  }
-  
-  private formatIEEEFull(citation: Citation): string {
-    let result = '';
-    
-    // Authors
-    result += this.formatAuthorsIEEE(citation.authors);
-    
-    // Title
-    result += `, "${citation.title}"`;
-    
-    // Source information based on citation type
-    switch (citation.type) {
-      case 'article':
-        if (citation.journal) {
-          result += `, ${this.italicize(citation.journal)}`;
-          
-          if (citation.volume) {
-            result += `, vol. ${citation.volume}`;
-            
-            if (citation.issue) {
-              result += `, no. ${citation.issue}`;
-            }
-          }
-          
-          if (citation.pages) {
-            result += `, pp. ${citation.pages}`;
-          }
-          
-          result += `, ${citation.year}`;
-        }
-        break;
-        
-      case 'book':
-        if (citation.publisher) {
-          result += `, ${citation.publisher}, ${citation.year}`;
-        }
-        break;
+
+    // Update the internal map for retrieveItem to find the citations
+    citations.forEach(c => this.citationsMap.set(c.id, c));
+
+    // Register all items with the engine
+    this.engine.updateItems(citations.map(c => c.id));
+
+    // Generate bibliography
+    const bibliography = this.engine.makeBibliography();
+    // The makeBibliography method returns an array: [metadata, bibliography_html_string_array]
+    // We are interested in the array of HTML strings.
+    const result = bibliography[1];
+    if (result && result.length > 0) {
+      return result;
     }
-    
-    result += '.';
-    
-    return result;
-  }
-  
-  // Vancouver Style Formatters
-  
-  private formatVancouverInText(citation: Citation): string {
-    return `(${citation.id})`;
-  }
-  
-  private formatVancouverParenthetical(citation: Citation): string {
-    return `(${citation.id})`;
-  }
-  
-  private formatVancouverFootnote(citation: Citation): string {
-    return this.formatVancouverFull(citation);
-  }
-  
-  private formatVancouverFull(citation: Citation): string {
-    let result = '';
-    
-    // Authors
-    result += this.formatAuthorsVancouver(citation.authors);
-    
-    // Title
-    result += ` ${citation.title}.`;
-    
-    // Source information based on citation type
-    switch (citation.type) {
-      case 'article':
-        if (citation.journal) {
-          result += ` ${this.italicize(citation.journal)}`;
-          
-          result += ` ${citation.year}`;
-          
-          if (citation.volume) {
-            result += `;${citation.volume}`;
-            
-            if (citation.issue) {
-              result += `(${citation.issue})`;
-            }
-          }
-          
-          if (citation.pages) {
-            result += `:${citation.pages}`;
-          }
-          
-          result += '.';
-        }
-        break;
-        
-      case 'book':
-        if (citation.publisher) {
-          result += ` ${citation.publisher}; ${citation.year}.`;
-        }
-        break;
-    }
-    
-    return result;
-  }
-  
-  // Helper Methods
-  
-  private formatAuthorsAPA(authors: Person[]): string {
-    if (authors.length === 0) {
-      return '';
-    }
-    
-    if (authors.length === 1) {
-      return `${authors[0].lastName}, ${authors[0].firstName.charAt(0)}.`;
-    }
-    
-    if (authors.length < 8) {
-      const lastAuthor = authors[authors.length - 1];
-      const otherAuthors = authors.slice(0, -1).map(author => 
-        `${author.lastName}, ${author.firstName.charAt(0)}.`
-      ).join(', ');
-      
-      return `${otherAuthors}, & ${lastAuthor.lastName}, ${lastAuthor.firstName.charAt(0)}.`;
-    }
-    
-    // If there are 8 or more authors, list the first 6, then ellipsis, then the last author
-    const firstSixAuthors = authors.slice(0, 6).map(author => 
-      `${author.lastName}, ${author.firstName.charAt(0)}.`
-    ).join(', ');
-    
-    const lastAuthor = authors[authors.length - 1];
-    
-    return `${firstSixAuthors}, ... ${lastAuthor.lastName}, ${lastAuthor.firstName.charAt(0)}.`;
-  }
-  
-  private formatEditorsAPA(editors: Person[]): string {
-    if (editors.length === 0) {
-      return '';
-    }
-    
-    if (editors.length === 1) {
-      return `${editors[0].lastName}, ${editors[0].firstName.charAt(0)}. (Ed.)`;
-    }
-    
-    const formattedEditors = editors.map(editor => 
-      `${editor.lastName}, ${editor.firstName.charAt(0)}.`
-    ).join(', ');
-    
-    return `${formattedEditors} (Eds.)`;
-  }
-  
-  private formatAuthorsMLA(authors: Person[]): string {
-    if (authors.length === 0) {
-      return '';
-    }
-    
-    if (authors.length === 1) {
-      return `${authors[0].lastName}, ${authors[0].firstName}.`;
-    }
-    
-    if (authors.length === 2) {
-      return `${authors[0].lastName}, ${authors[0].firstName}, and ${authors[1].firstName} ${authors[1].lastName}.`;
-    }
-    
-    if (authors.length === 3) {
-      return `${authors[0].lastName}, ${authors[0].firstName}, ${authors[1].firstName} ${authors[1].lastName}, and ${authors[2].firstName} ${authors[2].lastName}.`;
-    }
-    
-    return `${authors[0].lastName}, ${authors[0].firstName}, et al.`;
-  }
-  
-  private formatEditorsMLA(editors: Person[]): string {
-    if (editors.length === 0) {
-      return '';
-    }
-    
-    if (editors.length === 1) {
-      return `${editors[0].firstName} ${editors[0].lastName}`;
-    }
-    
-    if (editors.length === 2) {
-      return `${editors[0].firstName} ${editors[0].lastName} and ${editors[1].firstName} ${editors[1].lastName}`;
-    }
-    
-    return `${editors[0].firstName} ${editors[0].lastName}, et al.`;
-  }
-  
-  private formatAuthorsChicago(authors: Person[], firstNameFirst: boolean): string {
-    if (authors.length === 0) {
-      return '';
-    }
-    
-    if (authors.length === 1) {
-      if (firstNameFirst) {
-        return `${authors[0].firstName} ${authors[0].lastName}`;
-      } else {
-        return `${authors[0].lastName}, ${authors[0].firstName}`;
-      }
-    }
-    
-    if (authors.length < 4) {
-      if (firstNameFirst) {
-        const firstAuthor = `${authors[0].firstName} ${authors[0].lastName}`;
-        const otherAuthors = authors.slice(1).map(author => 
-          `${author.firstName} ${author.lastName}`
-        ).join(', ');
-        
-        return `${firstAuthor}, ${otherAuthors}`;
-      } else {
-        const firstAuthor = `${authors[0].lastName}, ${authors[0].firstName}`;
-        const otherAuthors = authors.slice(1).map(author => 
-          `${author.firstName} ${author.lastName}`
-        ).join(', ');
-        
-        return `${firstAuthor}, ${otherAuthors}`;
-      }
-    }
-    
-    if (firstNameFirst) {
-      return `${authors[0].firstName} ${authors[0].lastName} et al.`;
-    } else {
-      return `${authors[0].lastName}, ${authors[0].firstName}, et al.`;
-    }
-  }
-  
-  private formatAuthorsHarvard(authors: Person[]): string {
-    if (authors.length === 0) {
-      return '';
-    }
-    
-    if (authors.length === 1) {
-      return `${authors[0].lastName}, ${authors[0].firstName.charAt(0)}.`;
-    }
-    
-    if (authors.length === 2) {
-      return `${authors[0].lastName}, ${authors[0].firstName.charAt(0)}. and ${authors[1].lastName}, ${authors[1].firstName.charAt(0)}.`;
-    }
-    
-    if (authors.length === 3) {
-      return `${authors[0].lastName}, ${authors[0].firstName.charAt(0)}., ${authors[1].lastName}, ${authors[1].firstName.charAt(0)}. and ${authors[2].lastName}, ${authors[2].firstName.charAt(0)}.`;
-    }
-    
-    return `${authors[0].lastName}, ${authors[0].firstName.charAt(0)}. et al.`;
-  }
-  
-  private formatAuthorsIEEE(authors: Person[]): string {
-    if (authors.length === 0) {
-      return '';
-    }
-    
-    if (authors.length === 1) {
-      return `${authors[0].firstName.charAt(0)}. ${authors[0].lastName}`;
-    }
-    
-    if (authors.length < 7) {
-      return authors.map(author => 
-        `${author.firstName.charAt(0)}. ${author.lastName}`
-      ).join(', ');
-    }
-    
-    const firstSixAuthors = authors.slice(0, 6).map(author => 
-      `${author.firstName.charAt(0)}. ${author.lastName}`
-    ).join(', ');
-    
-    return `${firstSixAuthors}, et al.`;
-  }
-  
-  private formatAuthorsVancouver(authors: Person[]): string {
-    if (authors.length === 0) {
-      return '';
-    }
-    
-    if (authors.length === 1) {
-      return `${authors[0].lastName} ${authors[0].firstName.charAt(0)}`;
-    }
-    
-    if (authors.length < 7) {
-      return authors.map(author => 
-        `${author.lastName} ${author.firstName.charAt(0)}`
-      ).join(', ');
-    }
-    
-    const firstSixAuthors = authors.slice(0, 6).map(author => 
-      `${author.lastName} ${author.firstName.charAt(0)}`
-    ).join(', ');
-    
-    return `${firstSixAuthors}, et al.`;
-  }
-  
-  private formatDate(date: Date, style: string = 'apa'): string {
-    const month = date.toLocaleString('en-US', { month: 'long' });
-    const day = date.getDate();
-    const year = date.getFullYear();
-    
-    if (style === 'mla') {
-      return `${day} ${month} ${year}`;
-    }
-    
-    return `${month} ${day}, ${year}`;
-  }
-  
-  private italicize(text: string): string {
-    return `_${text}_`;
+    return ['Could not format bibliography.'];
   }
 }

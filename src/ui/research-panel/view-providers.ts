@@ -275,16 +275,30 @@ abstract class BaseWebviewViewProvider implements WebviewViewProvider {
     webviewView.webview.html = this._getHtmlForWebview(webviewView.webview);
 
     webviewView.webview.onDidReceiveMessage(async (data: any) => {
+      console.log(`Received message in ${this.viewId}:`, data);
       switch (data.type) {
         case 'ready':
+          console.log(`Webview ${this.viewId} is ready, sending init data`);
           webviewView.webview.postMessage({
             type: 'init',
             data: this.researchFramework.getConfig(),
+            componentType: this.constructor.name,
+            viewId: this.viewId
           });
           break;
         case 'updateConfig':
+          console.log('Updating config:', data.config);
           await this.researchFramework.setConfig(data.config);
           break;
+        case 'error':
+          console.error(`Error in webview ${this.viewId}:`, data.message);
+          break;
+        case 'switchTab':
+          console.log(`Switching to tab: ${data.tab}`);
+          // Handle tab switching
+          break;
+        default:
+          console.log(`Unhandled message type: ${data.type}`);
       }
     });
   }
@@ -303,18 +317,45 @@ abstract class BaseWebviewViewProvider implements WebviewViewProvider {
 
     const nonce = getNonce();
 
+    // Pass the component type to the webview script
+    const componentType = this.constructor.name;
+
     return `
       <!DOCTYPE html>
       <html lang="en">
       <head>
         <meta charset="UTF-8">
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
-        <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src ${webview.cspSource} 'unsafe-inline'; script-src 'nonce-${nonce}';">
+        <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src ${webview.cspSource} 'unsafe-inline'; script-src 'nonce-${nonce}' 'unsafe-eval'; connect-src ${webview.cspSource} https:;">
         <link href="${styleUri}" rel="stylesheet">
         <title>${this.getPanelTitle()}</title>
       </head>
       <body>
-        <div id="root"></div>
+        <div id="root" data-component-type="${componentType}"></div>
+        <script nonce="${nonce}">
+          // Store the view ID and component type in the window object
+          window.viewId = "${this.viewId}";
+          window.componentType = "${componentType}";
+          
+          // Create a global acquireVsCodeApi function if it doesn't exist
+          if (typeof acquireVsCodeApi !== 'function') {
+            acquireVsCodeApi = function() {
+              return {
+                postMessage: function(msg) {
+                  window.parent.postMessage(msg, '*');
+                }
+              };
+            };
+          }
+          
+          // Initialize the vscode API
+          const vscode = acquireVsCodeApi();
+          
+          // Send a ready message when the page loads
+          window.addEventListener('load', function() {
+            vscode.postMessage({ type: 'ready' });
+          });
+        </script>
         <script nonce="${nonce}" src="${scriptUri}"></script>
       </body>
       </html>

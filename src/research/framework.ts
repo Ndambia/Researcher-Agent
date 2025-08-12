@@ -225,12 +225,8 @@ export class ResearchFramework {
       
       // Initialize Retrieval Module
       if (this.featureFlags.enableLiteratureSearch) {
-        this.retrievalModule = new RetrievalModule({
-          workspacePath: this.workspacePath,
-          embedder: this.getEmbedder(),
-          vectorStore: this.getVectorStore()
-        });
-        await this.retrievalModule.initialize();
+        this.retrievalModule = new RetrievalModule();
+        // RetrievalModule initializes its components in its constructor, no separate initialize call needed.
         this.log('Retrieval Module initialized');
       }
       
@@ -365,32 +361,15 @@ export class ResearchFramework {
    * and adapts it for use with research documents.
    */
   private getEmbedder(): any {
-    // TODO: Implement this method to get the embedder from the existing code index service
-    // For now, return a placeholder
-    return {
-      embed: async (text: string) => {
-        return new Float32Array(1536); // Placeholder embedding
-      }
-    };
+    // The RetrievalModule handles embedding internally for now.
+    // This method might be removed or adapted if external embedders are introduced later.
+    return null;
   }
   
-  /**
-   * Get the vector store from the existing code index service
-   * 
-   * This method gets the vector store from the existing code index service
-   * and adapts it for use with research documents.
-   */
   private getVectorStore(): any {
-    // TODO: Implement this method to get the vector store from the existing code index service
-    // For now, return a placeholder
-    return {
-      add: async (id: string, embedding: Float32Array, metadata: any) => {
-        // Placeholder
-      },
-      search: async (embedding: Float32Array, limit: number) => {
-        return []; // Placeholder
-      }
-    };
+    // The RetrievalModule handles the vector store internally.
+    // This method might be removed or adapted if an external vector store is introduced later.
+    return null;
   }
   
   /**

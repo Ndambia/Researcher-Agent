@@ -53,7 +53,7 @@ export const CitationPanel: React.FC<CitationPanelProps> = ({
     if (citation) {
       const citationModule = researchFramework.getCitationModule();
       const formatter = citationModule.getFormatter();
-      const formatted = formatter.formatCitation(citation, citationStyle, CitationFormat.FULL);
+      const formatted = formatter.formatCitation(citation);
       setFormattedCitation(formatted);
     }
   };
@@ -64,7 +64,7 @@ export const CitationPanel: React.FC<CitationPanelProps> = ({
     if (selectedCitation) {
       const citationModule = researchFramework.getCitationModule();
       const formatter = citationModule.getFormatter();
-      const formatted = formatter.formatCitation(selectedCitation, style, CitationFormat.FULL);
+      const formatted = formatter.formatCitation(selectedCitation);
       setFormattedCitation(formatted);
     }
   };

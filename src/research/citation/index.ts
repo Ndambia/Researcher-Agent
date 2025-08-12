@@ -8,9 +8,12 @@
 import { CitationModule } from './citation-module';
 import { CitationFormatter } from './citation-formatter';
 import { CitationExporter } from './citation-exporter';
+import { generateCitation, Citation } from './citationGenerator';
 
 export {
   CitationModule,
   CitationFormatter,
-  CitationExporter
+  CitationExporter,
+  generateCitation,
+  Citation
 };

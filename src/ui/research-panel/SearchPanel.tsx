@@ -2,6 +2,7 @@ import * as React from 'react';
 import { useState } from 'react';
 import { ResearchFramework } from '../../research';
 import { SearchResult, Citation, CitationType } from '../../research/types';
+import { DocumentChunk } from '../../research/retrieval';
 
 /**
  * Search Panel Props
@@ -35,17 +36,14 @@ export const SearchPanel: React.FC<SearchPanelProps> = ({ researchFramework, onA
     
     try {
       const retrievalModule = researchFramework.getRetrievalModule();
-      const results = await retrievalModule.search(query);
-      setSearchResults(results.results.map(result => ({
-        id: result.documentId, // Using documentId as id for SearchResult
-        title: result.metadata.title,
-        authors: result.metadata.authors,
-        year: result.metadata.year,
+      const results = await retrievalModule.retrieve(query);
+      setSearchResults(results.map((result: DocumentChunk) => ({
+        id: result.id, // Using id as id for SearchResult
+        title: result.metadata?.title || 'Untitled',
+        authors: result.metadata?.authors || ['Unknown'],
+        year: result.metadata?.year || new Date().getFullYear(),
         content: result.text,
-        source: 'local-document', // Default source, can be refined
-        url: result.citation?.url || undefined,
-        doi: result.citation?.doi || undefined,
-        publishedDate: result.citation?.publishedDate ? new Date(result.citation.publishedDate) : undefined
+        source: 'local-document' // Default source, can be refined
       })));
     } catch (error) {
       console.error('Error searching:', error);

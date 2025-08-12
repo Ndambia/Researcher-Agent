@@ -6,7 +6,7 @@
  */
 
 import { TemplatesModule } from './templates-module';
-import { TemplateManager } from './template-manager';
+import * as TemplateManager from './template-manager';
 import { DefaultTemplates } from './default-templates';
 
 export {

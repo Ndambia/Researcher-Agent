@@ -100,7 +100,7 @@ function createResearchRouter(framework: ResearchFramework) {
     try {
       const { query } = req.body;
       const retrievalModule = framework.getRetrievalModule();
-      const results = await retrievalModule.search(query);
+      const results = await retrievalModule.retrieve(query);
       res.json(results);
     } catch (error: any) {
       console.error('Error searching:', error);

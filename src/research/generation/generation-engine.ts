@@ -89,7 +89,7 @@ export class GenerationEngine {
     const webSearchModule = this.researchFramework.getWebSearchModule();
 
     // Perform retrieval and web search
-    const retrievalResults = await retrievalModule.processQuery(section.prompt, { limit: 5 });
+    const retrievalResults = await retrievalModule.retrieve(section.prompt, { k: 5, useHybridSearch: true });
     const webSearchResults = await webSearchModule.search(section.prompt);
 
     const context = `

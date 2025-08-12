@@ -34,14 +34,18 @@ export class ResearchTools {
       const retrievalModule = this.researchFramework.getRetrievalModule();
       
       // Process query
-      const results = await retrievalModule.processQuery(query, {
-        limit: 10,
-        filters: filters,
-        expandResults: false,
-        traceCitations: false
-      });
+      // Retrieve documents (limit to 10 results)
+      const results = await retrievalModule.retrieve(query, 10);
       
-      return results.results;
+      // Transform DocumentChunk[] to the expected format
+      return results.map(chunk => ({
+        id: chunk.id,
+        title: chunk.metadata?.title || 'Untitled',
+        authors: chunk.metadata?.authors || ['Unknown'],
+        year: chunk.metadata?.year || new Date().getFullYear(),
+        content: chunk.text,
+        source: 'local-document'
+      }));
     } catch (error) {
       console.error(`Error searching: ${error}`);
       vscode.window.showErrorMessage(`Error searching: ${error.message}`);
