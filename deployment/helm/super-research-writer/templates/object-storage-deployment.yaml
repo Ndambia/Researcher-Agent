@@ -1,0 +1,127 @@
+{{- if .Values.objectStorage.enabled }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "super-research-writer.fullname" . }}-object-storage
+  labels:
+    {{- include "super-research-writer.labels" . | nindent 4 }}
+    app.kubernetes.io/component: object-storage
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      {{- include "super-research-writer.selectorLabels" . | nindent 6 }}
+      app.kubernetes.io/component: object-storage
+  template:
+    metadata:
+      labels:
+        {{- include "super-research-writer.selectorLabels" . | nindent 8 }}
+        app.kubernetes.io/component: object-storage
+    spec:
+      containers:
+        - name: object-storage
+          image: "{{ .Values.objectStorage.image.repository }}:{{ .Values.objectStorage.image.tag }}"
+          imagePullPolicy: {{ .Values.objectStorage.image.pullPolicy }}
+          args:
+            - server
+            - /data
+            - --console-address
+            - ":9001"
+          ports:
+            - name: api
+              containerPort: 9000
+              protocol: TCP
+            - name: console
+              containerPort: 9001
+              protocol: TCP
+          env:
+            - name: MINIO_ROOT_USER
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "super-research-writer.fullname" . }}-object-storage-credentials
+                  key: accessKey
+            - name: MINIO_ROOT_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "super-research-writer.fullname" . }}-object-storage-credentials
+                  key: secretKey
+          volumeMounts:
+            - name: object-storage-data
+              mountPath: /data
+          resources:
+            {{- toYaml .Values.objectStorage.resources | nindent 12 }}
+          livenessProbe:
+            httpGet:
+              path: /minio/health/live
+              port: api
+            initialDelaySeconds: 30
+            periodSeconds: 10
+          readinessProbe:
+            httpGet:
+              path: /minio/health/ready
+              port: api
+            initialDelaySeconds: 5
+            periodSeconds: 5
+      volumes:
+        {{- if .Values.objectStorage.persistence.enabled }}
+        - name: object-storage-data
+          persistentVolumeClaim:
+            claimName: {{ include "super-research-writer.fullname" . }}-object-storage-data
+        {{- else }}
+        - name: object-storage-data
+          emptyDir: {}
+        {{- end }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "super-research-writer.fullname" . }}-object-storage
+  labels:
+    {{- include "super-research-writer.labels" . | nindent 4 }}
+    app.kubernetes.io/component: object-storage
+spec:
+  type: {{ .Values.objectStorage.service.type }}
+  ports:
+    - port: {{ .Values.objectStorage.service.apiPort }}
+      targetPort: 9000
+      protocol: TCP
+      name: api
+    - port: {{ .Values.objectStorage.service.consolePort }}
+      targetPort: 9001
+      protocol: TCP
+      name: console
+  selector:
+    {{- include "super-research-writer.selectorLabels" . | nindent 4 }}
+    app.kubernetes.io/component: object-storage
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: {{ include "super-research-writer.fullname" . }}-object-storage-credentials
+  labels:
+    {{- include "super-research-writer.labels" . | nindent 4 }}
+    app.kubernetes.io/component: object-storage
+type: Opaque
+data:
+  accessKey: {{ .Values.objectStorage.credentials.accessKey | b64enc | quote }}
+  secretKey: {{ .Values.objectStorage.credentials.secretKey | b64enc | quote }}
+{{- if and .Values.objectStorage.persistence.enabled }}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ include "super-research-writer.fullname" . }}-object-storage-data
+  labels:
+    {{- include "super-research-writer.labels" . | nindent 4 }}
+    app.kubernetes.io/component: object-storage
+spec:
+  accessModes:
+    - {{ .Values.objectStorage.persistence.accessMode }}
+  {{- if .Values.objectStorage.persistence.storageClass }}
+  storageClassName: {{ .Values.objectStorage.persistence.storageClass }}
+  {{- end }}
+  resources:
+    requests:
+      storage: {{ .Values.objectStorage.persistence.size }}
+{{- end }}
+{{- end }}

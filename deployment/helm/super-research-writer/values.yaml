@@ -1,0 +1,246 @@
+# Default values for super-research-writer.
+# This is a YAML-formatted file.
+# Declare variables to be passed into your templates.
+
+replicaCount: 1
+
+image:
+  repository: ghcr.io/super-research-writer/super-research-writer
+  pullPolicy: IfNotPresent
+  # Overrides the image tag whose default is the chart appVersion.
+  tag: ""
+
+imagePullSecrets: []
+nameOverride: ""
+fullnameOverride: ""
+
+serviceAccount:
+  # Specifies whether a service account should be created
+  create: true
+  # Annotations to add to the service account
+  annotations: {}
+  # The name of the service account to use.
+  # If not set and create is true, a name is generated using the fullname template
+  name: ""
+
+podAnnotations: {}
+
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 1000
+  fsGroup: 1000
+
+securityContext:
+  capabilities:
+    drop:
+    - ALL
+  readOnlyRootFilesystem: true
+  runAsNonRoot: true
+  runAsUser: 1000
+
+service:
+  type: ClusterIP
+  port: 80
+  targetPort: 3000
+
+ingress:
+  enabled: false
+  className: ""
+  annotations: {}
+  hosts:
+    - host: chart-example.local
+      paths:
+        - path: /
+          pathType: Prefix
+  tls: []
+
+resources:
+  limits:
+    cpu: 1
+    memory: 1Gi
+  requests:
+    cpu: 250m
+    memory: 512Mi
+
+autoscaling:
+  enabled: false
+  minReplicas: 1
+  maxReplicas: 5
+  targetCPUUtilizationPercentage: 80
+  targetMemoryUtilizationPercentage: 80
+
+nodeSelector: {}
+
+tolerations: []
+
+affinity: {}
+
+persistence:
+  enabled: true
+  storageClass: ""
+  size: 10Gi
+  accessMode: ReadWriteOnce
+
+config:
+  app:
+    name: "Super Research Writer"
+    version: "1.0.0"
+    environment: "production"
+  
+  server:
+    port: 3000
+    host: "0.0.0.0"
+    cors:
+      enabled: true
+      origins: ["https://research-writer.example.com"]
+    rateLimit:
+      enabled: true
+      windowMs: 60000
+      max: 100
+  
+  features:
+    rag:
+      enabled: true
+      maxResults: 20
+      embeddingModel: "openai"
+      cacheEnabled: true
+      cacheTTL: 86400
+    citations:
+      enabled: true
+      styles: ["apa", "mla", "chicago", "harvard", "ieee", "vancouver", "ama"]
+    templates:
+      enabled: true
+    privacy:
+      localModeDefault: true
+      encryptionEnabled: true
+      dataRetentionDays: 90
+      complianceEnabled: true
+  
+  models:
+    default: "openai"
+    providers:
+      local:
+        enabled: true
+        modelPath: "/app/models/research-model"
+      openai:
+        enabled: true
+        defaultModel: "gpt-4"
+        timeout: 30000
+        retries: 3
+      anthropic:
+        enabled: true
+        defaultModel: "claude-3-opus-20240229"
+        timeout: 30000
+        retries: 3
+  
+  storage:
+    type: "persistent"
+    path: "/app/data"
+    backup:
+      enabled: true
+      schedule: "0 0 * * *"
+      retention: 30
+  
+  logging:
+    level: "info"
+    format: "json"
+    destination: "file"
+    filePath: "/app/logs/app.log"
+    maxSize: "100m"
+    maxFiles: 10
+    compress: true
+  
+  telemetry:
+    enabled: true
+    endpoint: "https://telemetry.research-writer.example.com"
+    anonymize: true
+    sampleRate: 0.1
+  
+  security:
+    encryption:
+      enabled: true
+      algorithm: "aes-256-gcm"
+      keyRotationDays: 90
+    headers:
+      contentSecurityPolicy: "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'"
+      xFrameOptions: "DENY"
+      xContentTypeOptions: "nosniff"
+      referrerPolicy: "no-referrer"
+      permissionsPolicy: "camera=(), microphone=(), geolocation=()"
+
+secrets:
+  create: true
+  openaiApiKey: ""
+  anthropicApiKey: ""
+  encryptionKey: ""
+
+vectorDb:
+  enabled: true
+  image:
+    repository: qdrant/qdrant
+    tag: latest
+    pullPolicy: IfNotPresent
+  service:
+    type: ClusterIP
+    httpPort: 6333
+    grpcPort: 6334
+  persistence:
+    enabled: true
+    storageClass: ""
+    size: 10Gi
+    accessMode: ReadWriteOnce
+  resources:
+    limits:
+      cpu: 1
+      memory: 2Gi
+    requests:
+      cpu: 250m
+      memory: 512Mi
+
+localModels:
+  enabled: false
+  image:
+    repository: ollama/ollama
+    tag: latest
+    pullPolicy: IfNotPresent
+  service:
+    type: ClusterIP
+    port: 11434
+  persistence:
+    enabled: true
+    storageClass: ""
+    size: 20Gi
+    accessMode: ReadWriteOnce
+  resources:
+    limits:
+      cpu: 2
+      memory: 4Gi
+    requests:
+      cpu: 500m
+      memory: 1Gi
+
+objectStorage:
+  enabled: false
+  image:
+    repository: minio/minio
+    tag: latest
+    pullPolicy: IfNotPresent
+  service:
+    type: ClusterIP
+    apiPort: 9000
+    consolePort: 9001
+  persistence:
+    enabled: true
+    storageClass: ""
+    size: 20Gi
+    accessMode: ReadWriteOnce
+  resources:
+    limits:
+      cpu: 1
+      memory: 2Gi
+    requests:
+      cpu: 250m
+      memory: 512Mi
+  credentials:
+    accessKey: "minioadmin"
+    secretKey: "minioadmin"

@@ -1,0 +1,69 @@
+{
+  "app": {
+    "name": "Super Research Writer",
+    "version": "1.0.0",
+    "environment": "development"
+  },
+  "server": {
+    "port": 3000,
+    "host": "0.0.0.0"
+  },
+  "features": {
+    "rag": {
+      "enabled": true,
+      "maxResults": 20,
+      "embeddingModel": "local"
+    },
+    "citations": {
+      "enabled": true,
+      "styles": ["apa", "mla", "chicago", "harvard", "ieee"]
+    },
+    "templates": {
+      "enabled": true
+    },
+    "privacy": {
+      "localModeDefault": true,
+      "encryptionEnabled": true
+    }
+  },
+  "models": {
+    "default": "kilocode",
+    "providers": {
+      "local": {
+        "enabled": true,
+        "modelPath": "/app/models/research-model"
+      },
+      "openai": {
+        "enabled": false,
+        "apiKey": ""
+      },
+      "anthropic": {
+        "enabled": false,
+        "apiKey": "${ANTHROPIC_API_KEY}"
+      },
+      "kilocode": {
+        "enabled": true,
+        "apiKey": "${KILOCODE_API_KEY}"
+      },
+      "openrouter": {
+        "enabled": false,
+        "apiKey": "${OPENROUTER_API_KEY}"
+      },
+      "gemini": {
+        "enabled": false,
+        "apiKey": "${GEMINI_API_KEY}"
+      }
+    }
+  },
+  "storage": {
+    "type": "local",
+    "path": "/app/data"
+  },
+  "logging": {
+    "level": "debug",
+    "format": "json"
+  },
+  "telemetry": {
+    "enabled": false
+  }
+}

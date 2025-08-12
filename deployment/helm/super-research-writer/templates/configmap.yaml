@@ -1,0 +1,111 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "super-research-writer.fullname" . }}-config
+  labels:
+    {{- include "super-research-writer.labels" . | nindent 4 }}
+data:
+  config.json: |
+    {
+      "app": {
+        "name": {{ .Values.config.app.name | quote }},
+        "version": {{ .Values.config.app.version | quote }},
+        "environment": {{ .Values.config.app.environment | quote }}
+      },
+      "server": {
+        "port": {{ .Values.config.server.port }},
+        "host": {{ .Values.config.server.host | quote }},
+        "cors": {
+          "enabled": {{ .Values.config.server.cors.enabled }},
+          "origins": {{ .Values.config.server.cors.origins | toJson }}
+        },
+        "rateLimit": {
+          "enabled": {{ .Values.config.server.rateLimit.enabled }},
+          "windowMs": {{ .Values.config.server.rateLimit.windowMs }},
+          "max": {{ .Values.config.server.rateLimit.max }}
+        }
+      },
+      "features": {
+        "rag": {
+          "enabled": {{ .Values.config.features.rag.enabled }},
+          "maxResults": {{ .Values.config.features.rag.maxResults }},
+          "embeddingModel": {{ .Values.config.features.rag.embeddingModel | quote }},
+          "cacheEnabled": {{ .Values.config.features.rag.cacheEnabled }},
+          "cacheTTL": {{ .Values.config.features.rag.cacheTTL }}
+        },
+        "citations": {
+          "enabled": {{ .Values.config.features.citations.enabled }},
+          "styles": {{ .Values.config.features.citations.styles | toJson }}
+        },
+        "templates": {
+          "enabled": {{ .Values.config.features.templates.enabled }}
+        },
+        "privacy": {
+          "localModeDefault": {{ .Values.config.features.privacy.localModeDefault }},
+          "encryptionEnabled": {{ .Values.config.features.privacy.encryptionEnabled }},
+          "dataRetentionDays": {{ .Values.config.features.privacy.dataRetentionDays }},
+          "complianceEnabled": {{ .Values.config.features.privacy.complianceEnabled }}
+        }
+      },
+      "models": {
+        "default": {{ .Values.config.models.default | quote }},
+        "providers": {
+          "local": {
+            "enabled": {{ .Values.config.models.providers.local.enabled }},
+            "modelPath": {{ .Values.config.models.providers.local.modelPath | quote }}
+          },
+          "openai": {
+            "enabled": {{ .Values.config.models.providers.openai.enabled }},
+            "apiKey": "${OPENAI_API_KEY}",
+            "defaultModel": {{ .Values.config.models.providers.openai.defaultModel | quote }},
+            "timeout": {{ .Values.config.models.providers.openai.timeout }},
+            "retries": {{ .Values.config.models.providers.openai.retries }}
+          },
+          "anthropic": {
+            "enabled": {{ .Values.config.models.providers.anthropic.enabled }},
+            "apiKey": "${ANTHROPIC_API_KEY}",
+            "defaultModel": {{ .Values.config.models.providers.anthropic.defaultModel | quote }},
+            "timeout": {{ .Values.config.models.providers.anthropic.timeout }},
+            "retries": {{ .Values.config.models.providers.anthropic.retries }}
+          }
+        }
+      },
+      "storage": {
+        "type": {{ .Values.config.storage.type | quote }},
+        "path": {{ .Values.config.storage.path | quote }},
+        "backup": {
+          "enabled": {{ .Values.config.storage.backup.enabled }},
+          "schedule": {{ .Values.config.storage.backup.schedule | quote }},
+          "retention": {{ .Values.config.storage.backup.retention }}
+        }
+      },
+      "logging": {
+        "level": {{ .Values.config.logging.level | quote }},
+        "format": {{ .Values.config.logging.format | quote }},
+        "destination": {{ .Values.config.logging.destination | quote }},
+        "filePath": {{ .Values.config.logging.filePath | quote }},
+        "maxSize": {{ .Values.config.logging.maxSize | quote }},
+        "maxFiles": {{ .Values.config.logging.maxFiles }},
+        "compress": {{ .Values.config.logging.compress }}
+      },
+      "telemetry": {
+        "enabled": {{ .Values.config.telemetry.enabled }},
+        "endpoint": {{ .Values.config.telemetry.endpoint | quote }},
+        "anonymize": {{ .Values.config.telemetry.anonymize }},
+        "sampleRate": {{ .Values.config.telemetry.sampleRate }}
+      },
+      "security": {
+        "encryption": {
+          "enabled": {{ .Values.config.security.encryption.enabled }},
+          "algorithm": {{ .Values.config.security.encryption.algorithm | quote }},
+          "keyRotationDays": {{ .Values.config.security.encryption.keyRotationDays }}
+        },
+        "headers": {
+          "contentSecurityPolicy": {{ .Values.config.security.headers.contentSecurityPolicy | quote }},
+          "xFrameOptions": {{ .Values.config.security.headers.xFrameOptions | quote }},
+          "xContentTypeOptions": {{ .Values.config.security.headers.xContentTypeOptions | quote }},
+          "referrerPolicy": {{ .Values.config.security.headers.referrerPolicy | quote }},
+          "permissionsPolicy": {{ .Values.config.security.headers.permissionsPolicy | quote }}
+        }
+      }
+    }

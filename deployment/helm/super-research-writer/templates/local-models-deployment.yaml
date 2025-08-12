@@ -1,0 +1,80 @@
+{{- if .Values.localModels.enabled }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "super-research-writer.fullname" . }}-local-models
+  labels:
+    {{- include "super-research-writer.labels" . | nindent 4 }}
+    app.kubernetes.io/component: local-models
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      {{- include "super-research-writer.selectorLabels" . | nindent 6 }}
+      app.kubernetes.io/component: local-models
+  template:
+    metadata:
+      labels:
+        {{- include "super-research-writer.selectorLabels" . | nindent 8 }}
+        app.kubernetes.io/component: local-models
+    spec:
+      containers:
+        - name: local-models
+          image: "{{ .Values.localModels.image.repository }}:{{ .Values.localModels.image.tag }}"
+          imagePullPolicy: {{ .Values.localModels.image.pullPolicy }}
+          ports:
+            - name: http
+              containerPort: 11434
+              protocol: TCP
+          volumeMounts:
+            - name: local-models-data
+              mountPath: /root/.ollama
+          resources:
+            {{- toYaml .Values.localModels.resources | nindent 12 }}
+      volumes:
+        {{- if .Values.localModels.persistence.enabled }}
+        - name: local-models-data
+          persistentVolumeClaim:
+            claimName: {{ include "super-research-writer.fullname" . }}-local-models-data
+        {{- else }}
+        - name: local-models-data
+          emptyDir: {}
+        {{- end }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "super-research-writer.fullname" . }}-local-models
+  labels:
+    {{- include "super-research-writer.labels" . | nindent 4 }}
+    app.kubernetes.io/component: local-models
+spec:
+  type: {{ .Values.localModels.service.type }}
+  ports:
+    - port: {{ .Values.localModels.service.port }}
+      targetPort: 11434
+      protocol: TCP
+      name: http
+  selector:
+    {{- include "super-research-writer.selectorLabels" . | nindent 4 }}
+    app.kubernetes.io/component: local-models
+{{- if and .Values.localModels.persistence.enabled }}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ include "super-research-writer.fullname" . }}-local-models-data
+  labels:
+    {{- include "super-research-writer.labels" . | nindent 4 }}
+    app.kubernetes.io/component: local-models
+spec:
+  accessModes:
+    - {{ .Values.localModels.persistence.accessMode }}
+  {{- if .Values.localModels.persistence.storageClass }}
+  storageClassName: {{ .Values.localModels.persistence.storageClass }}
+  {{- end }}
+  resources:
+    requests:
+      storage: {{ .Values.localModels.persistence.size }}
+{{- end }}
+{{- end }}

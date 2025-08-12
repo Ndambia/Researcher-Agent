@@ -1,0 +1,145 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: super-research-writer-dev
+  namespace: research-writer-dev
+  labels:
+    app: super-research-writer
+    environment: development
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: super-research-writer
+      environment: development
+  template:
+    metadata:
+      labels:
+        app: super-research-writer
+        environment: development
+    spec:
+      containers:
+      - name: super-research-writer
+        image: super-research-writer:dev
+        imagePullPolicy: Always
+        ports:
+        - containerPort: 3000
+        env:
+        - name: NODE_ENV
+          value: "development"
+        - name: LOG_LEVEL
+          value: "debug"
+        - name: ENABLE_LOCAL_MODE
+          value: "true"
+        - name: ENABLE_TELEMETRY
+          value: "false"
+        resources:
+          requests:
+            memory: "256Mi"
+            cpu: "100m"
+          limits:
+            memory: "512Mi"
+            cpu: "500m"
+        volumeMounts:
+        - name: config-volume
+          mountPath: /app/config
+        - name: data-volume
+          mountPath: /app/data
+        livenessProbe:
+          httpGet:
+            path: /health
+            port: 3000
+          initialDelaySeconds: 30
+          periodSeconds: 10
+        readinessProbe:
+          httpGet:
+            path: /ready
+            port: 3000
+          initialDelaySeconds: 5
+          periodSeconds: 5
+      volumes:
+      - name: config-volume
+        configMap:
+          name: super-research-writer-config-dev
+      - name: data-volume
+        emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: super-research-writer-dev
+  namespace: research-writer-dev
+  labels:
+    app: super-research-writer
+    environment: development
+spec:
+  selector:
+    app: super-research-writer
+    environment: development
+  ports:
+  - port: 80
+    targetPort: 3000
+  type: ClusterIP
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: super-research-writer-config-dev
+  namespace: research-writer-dev
+data:
+  config.json: |
+    {
+      "app": {
+        "name": "Super Research Writer",
+        "version": "1.0.0",
+        "environment": "development"
+      },
+      "server": {
+        "port": 3000,
+        "host": "0.0.0.0"
+      },
+      "features": {
+        "rag": {
+          "enabled": true,
+          "maxResults": 20,
+          "embeddingModel": "local"
+        },
+        "citations": {
+          "enabled": true,
+          "styles": ["apa", "mla", "chicago", "harvard", "ieee"]
+        },
+        "templates": {
+          "enabled": true
+        },
+        "privacy": {
+          "localModeDefault": true,
+          "encryptionEnabled": true
+        }
+      },
+      "models": {
+        "default": "local",
+        "providers": {
+          "local": {
+            "enabled": true,
+            "modelPath": "/app/models/research-model"
+          },
+          "openai": {
+            "enabled": false
+          },
+          "anthropic": {
+            "enabled": false
+          }
+        }
+      },
+      "storage": {
+        "type": "local",
+        "path": "/app/data"
+      },
+      "logging": {
+        "level": "debug",
+        "format": "json"
+      },
+      "telemetry": {
+        "enabled": false
+      }
+    }

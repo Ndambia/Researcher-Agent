@@ -1,0 +1,102 @@
+{{- if .Values.vectorDb.enabled }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "super-research-writer.fullname" . }}-vector-db
+  labels:
+    {{- include "super-research-writer.labels" . | nindent 4 }}
+    app.kubernetes.io/component: vector-db
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      {{- include "super-research-writer.selectorLabels" . | nindent 6 }}
+      app.kubernetes.io/component: vector-db
+  template:
+    metadata:
+      labels:
+        {{- include "super-research-writer.selectorLabels" . | nindent 8 }}
+        app.kubernetes.io/component: vector-db
+    spec:
+      containers:
+        - name: vector-db
+          image: "{{ .Values.vectorDb.image.repository }}:{{ .Values.vectorDb.image.tag }}"
+          imagePullPolicy: {{ .Values.vectorDb.image.pullPolicy }}
+          ports:
+            - name: http
+              containerPort: 6333
+              protocol: TCP
+            - name: grpc
+              containerPort: 6334
+              protocol: TCP
+          env:
+            - name: QDRANT_ALLOW_CORS
+              value: "true"
+          volumeMounts:
+            - name: vector-db-data
+              mountPath: /qdrant/storage
+          resources:
+            {{- toYaml .Values.vectorDb.resources | nindent 12 }}
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 30
+            periodSeconds: 10
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 5
+      volumes:
+        {{- if .Values.vectorDb.persistence.enabled }}
+        - name: vector-db-data
+          persistentVolumeClaim:
+            claimName: {{ include "super-research-writer.fullname" . }}-vector-db-data
+        {{- else }}
+        - name: vector-db-data
+          emptyDir: {}
+        {{- end }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "super-research-writer.fullname" . }}-vector-db
+  labels:
+    {{- include "super-research-writer.labels" . | nindent 4 }}
+    app.kubernetes.io/component: vector-db
+spec:
+  type: {{ .Values.vectorDb.service.type }}
+  ports:
+    - port: {{ .Values.vectorDb.service.httpPort }}
+      targetPort: 6333
+      protocol: TCP
+      name: http
+    - port: {{ .Values.vectorDb.service.grpcPort }}
+      targetPort: 6334
+      protocol: TCP
+      name: grpc
+  selector:
+    {{- include "super-research-writer.selectorLabels" . | nindent 4 }}
+    app.kubernetes.io/component: vector-db
+{{- if and .Values.vectorDb.persistence.enabled }}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ include "super-research-writer.fullname" . }}-vector-db-data
+  labels:
+    {{- include "super-research-writer.labels" . | nindent 4 }}
+    app.kubernetes.io/component: vector-db
+spec:
+  accessModes:
+    - {{ .Values.vectorDb.persistence.accessMode }}
+  {{- if .Values.vectorDb.persistence.storageClass }}
+  storageClassName: {{ .Values.vectorDb.persistence.storageClass }}
+  {{- end }}
+  resources:
+    requests:
+      storage: {{ .Values.vectorDb.persistence.size }}
+{{- end }}
+{{- end }}

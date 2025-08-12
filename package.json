@@ -1,0 +1,298 @@
+{
+  "name": "super-research-writer",
+  "version": "1.0.0",
+  "description": "A production-ready research writing framework built on top of Kilo Code",
+  "publisher": "super-research-writer-team",
+  "main": "dist/extension.js",
+  "icon": "resources/icon.png",
+  "scripts": {
+    "build": "tsc --skipLibCheck --noEmit && webpack --config webpack.config.js",
+    "dev": "nodemon --watch 'src/**/*.ts' --exec 'ts-node' src/index.ts",
+    "start": "node dist/index.js",
+    "test": "jest",
+    "lint": "eslint . --ext .ts,.tsx",
+    "format": "prettier --write \"src/**/*.{ts,tsx}\"",
+    "prepare-extension": "vsce package",
+    "docker:build": "docker build -t super-research-writer:dev .",
+    "docker:start": "docker-compose -f deployment/docker-compose.yml up -d",
+    "docker:stop": "docker-compose -f deployment/docker-compose.yml down",
+    "watch": "webpack --watch --config webpack.config.js",
+    "test-compile": "tsc -p . --outDir out",
+    "package": "webpack --mode production --devtool hidden-source-map",
+    "vscode:prepublish": "npm run package",
+    "compile": "webpack",
+    "pretest": "npm run test-compile && npm run compile && npm run lint"
+  },
+  "keywords": [
+    "research",
+    "writing",
+    "citations",
+    "bibliography",
+    "rag",
+    "vscode-extension"
+  ],
+  "author": "Super Research Writer Team",
+  "license": "MIT",
+  "dependencies": {
+    "@langchain/anthropic": "^0.0.10",
+    "@langchain/openai": "^0.0.14",
+    "@qdrant/js-client-rest": "^1.6.0",
+    "@types/jsdom": "^21.1.7",
+    "assert": "^2.1.0",
+    "axios": "^1.6.0",
+    "browserify-zlib": "^0.2.0",
+    "bufferutil": "^4.0.9",
+    "citation-js": "^0.7.9",
+    "citeproc": "^2.4.63",
+    "cors": "^2.8.5",
+    "crypto-js": "^4.2.0",
+    "dotenv": "^16.3.1",
+    "express": "^4.18.2",
+    "express-rate-limit": "^7.1.0",
+    "helmet": "^7.1.0",
+    "https-browserify": "^1.0.0",
+    "jsdom": "^26.1.0",
+    "langchain": "^0.1.9",
+    "marked": "^9.1.5",
+    "os-browserify": "^0.3.0",
+    "patch-package": "^8.0.0",
+    "react": "^18.2.0",
+    "react-dom": "^18.2.0",
+    "stream-http": "^3.2.0",
+    "url": "^0.11.4",
+    "utf-8-validate": "^6.0.5",
+    "vm-browserify": "^1.1.2",
+    "winston": "^3.11.0"
+  },
+  "devDependencies": {
+    "@types/cors": "^2.8.17",
+    "@types/crypto-js": "^4.2.1",
+    "@types/express": "^4.17.21",
+    "@types/jest": "^29.5.10",
+    "@types/marked": "^5.0.2",
+    "@types/node": "^20.10.0",
+    "@types/react": "^18.2.0",
+    "@types/react-dom": "^18.2.0",
+    "@typescript-eslint/eslint-plugin": "^6.13.1",
+    "@typescript-eslint/parser": "^6.13.1",
+    "buffer": "^6.0.3",
+    "crypto-browserify": "^3.12.0",
+    "css-loader": "^6.8.1",
+    "eslint": "^8.54.0",
+    "eslint-config-prettier": "^9.0.0",
+    "eslint-plugin-prettier": "^5.0.1",
+    "eslint-plugin-react": "^7.33.2",
+    "jest": "^29.7.0",
+    "nodemon": "^3.0.1",
+    "path-browserify": "^1.0.1",
+    "prettier": "^3.1.0",
+    "stream-browserify": "^3.0.0",
+    "style-loader": "^3.3.3",
+    "ts-jest": "^29.1.1",
+    "ts-loader": "^9.5.1",
+    "ts-node": "^10.9.1",
+    "typescript": "^5.3.2",
+    "util": "^0.12.5",
+    "vsce": "^2.15.0",
+    "vscode": "^1.1.37",
+    "@types/vscode": "^1.85.0",
+    "webpack": "^5.89.0",
+    "webpack-cli": "^5.1.4",
+    "@types/babel__core": "^7.20.5",
+    "@types/babel__generator": "^7.6.8",
+    "@types/babel__template": "^7.4.4",
+    "@types/babel__traverse": "^7.20.5"
+  },
+  "engines": {
+    "vscode": "^1.85.0",
+    "node": ">=20.0.0"
+  },
+  "activationEvents": [
+    "onCommand:superResearchWriter.openResearchPanel",
+    "onView:superResearchWriter.citations",
+    "onView:superResearchWriter.templates",
+    "onView:superResearchWriter.researchPanel",
+    "onView:superResearchWriter.settings"
+  ],
+  "contributes": {
+    "commands": [
+      {
+        "command": "superResearchWriter.activateResearchMode",
+        "title": "Super Research Writer: Activate Research Mode"
+      },
+      {
+        "command": "superResearchWriter.search",
+        "title": "Super Research Writer: Search"
+      },
+      {
+        "command": "superResearchWriter.manageCitations",
+        "title": "Super Research Writer: Manage Citations"
+      },
+      {
+        "command": "superResearchWriter.manageTemplates",
+        "title": "Super Research Writer: Manage Templates"
+      },
+      {
+        "command": "superResearchWriter.exportBibliography",
+        "title": "Super Research Writer: Export Bibliography"
+      },
+      {
+        "command": "superResearchWriter.openResearchPanel",
+        "title": "Super Research Writer: Open Research Panel"
+      },
+      {
+        "command": "superResearchWriter.openSettings",
+        "title": "Super Research Writer: Open Settings"
+      }
+    ],
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "super-research-writer",
+          "title": "Super Research Writer",
+          "icon": "resources/icon.png"
+        }
+      ]
+    },
+    "views": {
+      "super-research-writer": [
+        {
+          "id": "superResearchWriter.citations",
+          "name": "Citations",
+          "icon": "resources/icon.png"
+        },
+        {
+          "id": "superResearchWriter.templates",
+          "name": "Templates",
+          "icon": "resources/icon.png"
+        },
+        {
+          "id": "superResearchWriter.researchPanel",
+          "name": "Research Panel",
+          "icon": "resources/icon.png"
+        },
+        {
+          "id": "superResearchWriter.settings",
+          "name": "Settings",
+          "icon": "resources/icon.png"
+        }
+      ]
+    },
+    "menus": {
+      "editor/context": [
+        {
+          "command": "superResearchWriter.search",
+          "group": "superResearchWriter",
+          "when": "editorTextFocus"
+        },
+        {
+          "command": "superResearchWriter.manageCitations",
+          "group": "superResearchWriter",
+          "when": "editorTextFocus"
+        },
+        {
+          "command": "superResearchWriter.exportBibliography",
+          "group": "superResearchWriter",
+          "when": "editorTextFocus"
+        }
+      ],
+      "view/title": [
+        {
+          "command": "superResearchWriter.openResearchPanel",
+          "when": "view == superResearchWriter.researchPanel",
+          "group": "navigation"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "Super Research Writer",
+      "properties": {
+        "superResearchWriter.localModeEnabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "Enable local-only mode for privacy"
+        },
+        "superResearchWriter.telemetryEnabled": {
+          "type": "boolean",
+          "default": false,
+          "description": "Enable telemetry"
+        },
+        "superResearchWriter.logLevel": {
+          "type": "string",
+          "enum": [
+            "error",
+            "warn",
+            "info",
+            "debug"
+          ],
+          "default": "info",
+          "description": "Log level"
+        },
+        "superResearchWriter.defaultModelProvider": {
+          "type": "string",
+          "enum": [
+            "local",
+            "openai",
+            "anthropic"
+          ],
+          "default": "local",
+          "description": "Default model provider"
+        },
+        "superResearchWriter.localModelsEnabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "Enable local models"
+        },
+        "superResearchWriter.localModelPath": {
+          "type": "string",
+          "default": "",
+          "description": "Path to local model"
+        },
+        "superResearchWriter.openaiApiKey": {
+          "type": "string",
+          "default": "",
+          "description": "OpenAI API key"
+        },
+        "superResearchWriter.openaiModel": {
+          "type": "string",
+          "default": "gpt-4",
+          "description": "OpenAI model"
+        },
+        "superResearchWriter.anthropicApiKey": {
+          "type": "string",
+          "default": "",
+          "description": "Anthropic API key"
+        },
+        "superResearchWriter.anthropicModel": {
+          "type": "string",
+          "default": "claude-3-opus-20240229",
+          "description": "Anthropic model"
+        }
+      }
+    },
+    "webviewViews": {
+      "super-research-writer": [
+        {
+          "id": "superResearchWriter.researchPanel",
+          "name": "Research Panel",
+          "when": "workbench.view.extension.super-research-writer",
+          "icon": "resources/icon.png"
+        },
+        {
+          "id": "superResearchWriter.settings",
+          "name": "Settings",
+          "when": "workbench.view.extension.super-research-writer",
+          "icon": "resources/icon.png"
+        }
+      ]
+    }
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/your-organization/super-research-writer.git"
+  },
+  "bugs": {
+    "url": "https://github.com/your-organization/super-research-writer/issues"
+  },
+  "homepage": "https://github.com/your-organization/super-research-writer#readme"
+}
